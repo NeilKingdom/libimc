@@ -67,43 +67,33 @@ inline usize imc_sizeof_px(const Pixmap_t pixmap) {
 }
 
 /**
- * @brief Returns an RGBA value representing the pixel sampled from the normalized coordinates __x__ and __y__.
- * @warning If __x__ or __y__ lie outside of the specified bounds (0.0f-1.0f) they will be clamped.
+ * @brief Returns an RGBA value representing the pixel sampled from the normalized coordinates __u__ and __v__.
+ * @warning If __u__ or __v__ lie outside of the specified bounds (0.0f-1.0f) they will be clamped.
  * @since 15-01-2024
  * @param[in] pixmap The pixmap that will be sampled
- * @param[in] x A normalized floating point value between 0.0f and 1.0f representing the x sampling component
- * @param[in] y A normalized floating point value between 0.0f and 1.0f representing the y sampling component
+ * @param[in] u A normalized floating point value between -1.0f and 1.0f representing the u sampling component
+ * @param[in] v A normalized floating point value between -1.0f and 1.0f representing the v sampling component
  * @returns An RGBA8_t struct representing the color of the sampled pixel
  */
-RGBA8_t imc_pixmap_nsample(Pixmap_t *pixmap, const f32 x, const f32 y) {
+RGBA8_t imc_pixmap_nsample(Pixmap_t *pixmap, const f32 u, const f32 v) {
     RGB8_t rgb = { 0 };
     RGBA8_t rgba = { 0 };
 
-    f32 _x = imc_clamp(0.0f, 1.0f, x);
-    if (_x != x) {
-        IMC_LOG(
-            "The value provided for x was outside the acceptable range (0.0f-1.0f) and will be clamped",
-            IMC_WARN
-        );
-    }
-    f32 _y = imc_clamp(0.0f, 1.0f, y);
-    if (_y != y) {
-        IMC_LOG(
-            "The value provided for y was outside the acceptable range (0.0f-1.0f) and will be clamped",
-            IMC_WARN
-        );
-    }
+    // Convert normalized coordinates (-1..1) to texture coordinates (0..1)
+    f32 _u = (u + 1.0f) * 0.5f;
+    f32 _v = (1.0f - v) * 0.5f;
+    _u = imc_clamp(0.0f, 1.0f, _u);
+    _v = imc_clamp(0.0f, 1.0f, _v);
 
-    usize y_intrp = pixmap->width * (int)roundf(_y * pixmap->height);
-    usize x_intrp = imc_lerp(0.0f, pixmap->width - 1.0f, _x);
-    // Make sure we're aligned on the start of a pixel boundary
-    x_intrp = x_intrp / imc_sizeof_px(*pixmap);
+    // Convert normalized coordinates to pixel coordinates
+    usize _x = (usize)roundf(_u * (pixmap->width - 1));
+    usize _y = (usize)roundf(_v * (pixmap->height - 1));
 
     if (pixmap->n_channels == 3) {
-        rgb = ((RGB8_t*)pixmap->data)[y_intrp + x_intrp];
+        rgb = ((RGB8_t*)pixmap->data)[(_y * pixmap->width) + _x];
         rgba = (RGBA8_t){ rgb.r, rgb.g, rgb.b, 255 };
     } else if (pixmap->n_channels == 4) {
-        rgba = ((RGBA8_t*)pixmap->data)[y_intrp + x_intrp];
+        rgba = ((RGBA8_t*)pixmap->data)[(_y * pixmap->width) + _x];
     }
 
     return rgba;
